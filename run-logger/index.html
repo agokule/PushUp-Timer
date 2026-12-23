@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Treadmill run logger</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Run logger">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#15191d;--dim:#59636c;--line:#d5dade;--soft:#eef1f3;--red:#b32d16}
+@media(prefers-color-scheme:dark){:root{--bg:#14181c;--ink:#f1f3f4;--dim:#a9b3bb;--line:#343c43;--soft:#20262b;--red:#ff8a70}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;padding:8px 14px;background:var(--soft);font-weight:600;cursor:pointer;touch-action:manipulation}
+input,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h2{font:700 28px/1.05 "Barlow Condensed",Impact,sans-serif}
+label{display:block;font-weight:500;font-size:14px}
+label input,label textarea{margin-top:4px;font-size:16px;font-weight:400}
+#stage{--on:#fff;--fill:rgb(255 255 255/.16);background:#174a6b;color:var(--on);min-height:calc(100vh - 140px);min-height:calc(100svh - 52px);padding:10px max(5vw,16px) 16px;display:flex;flex-direction:column;gap:14px}
+#stage.run{background:#b8321b}
+#stage.last{background:#ffcf24;--on:#17130a;--fill:rgb(0 0 0/.1)}
+#stage.over{background:#15191d}
+#stage button{background:var(--fill)}
+#stage input,#stage textarea{background:#fff;color:#15191d;border-color:transparent}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.top h1{font:600 16px/1.2 Barlow,sans-serif}
+.num,time{font-variant-numeric:tabular-nums}
+#clock{font-weight:600}
+.set{display:flex;flex-wrap:wrap;gap:0 28px;font:700 clamp(60px,20vw,120px)/.88 "Barlow Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums}
+.set small{font-size:24px;margin-left:6px}
+.sub{font-weight:500}
+.count{font:700 clamp(96px,34vw,210px)/.84 "Barlow Condensed",Impact,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.count.mid{font-size:clamp(56px,17vw,96px)}
+.track{height:26px;border-radius:13px;background:var(--fill);position:relative;overflow:hidden}
+.track b{position:absolute;top:0;right:0;bottom:0;border-left:3px solid var(--on);background:var(--fill)}
+.track i{position:absolute;top:0;left:0;bottom:0;background:var(--on);opacity:.85}
+.push{margin-top:auto}
+#stage .go{width:100%;min-height:104px;border-radius:14px;background:#fff;color:#15191d;font:700 34px/1.05 "Barlow Condensed",Impact,sans-serif}
+#stage.last .go{background:#17130a;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 auto}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.chips button{padding:0;font-variant-numeric:tabular-nums}
+#stage .chips .on{background:#fff;color:#15191d}
+dialog .on{background:var(--ink);color:var(--bg)}
+.hr{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center}
+.hr input{font:700 36px/1 "Barlow Condensed",sans-serif;text-align:center;height:60px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+main{display:grid}
+#log{padding:16px max(5vw,16px) 48px;display:grid;gap:14px;align-content:start}
+.runs{border-top:3px solid var(--ink)}
+#stage .runs{border-color:var(--on)}
+.runs button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:12px 0;font-weight:400;align-items:baseline}
+.runs strong{font:700 24px/1 "Barlow Condensed",sans-serif}
+.runs em{font-style:normal;color:var(--dim);font-size:14px}
+.runs .t{grid-column:2/-1;color:var(--dim);font-size:15px}
+.runs .now{color:var(--red);font-weight:600}
+.dim{color:var(--dim);font-size:14px}
+.danger{color:var(--red)}
+.say{min-height:1.4em;font-size:14px;font-weight:600}
+dialog{width:min(520px,100vw - 16px);max-height:85vh;overflow:auto;border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.6)}
+dialog form{display:grid;gap:14px}
+.nudge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.nudge button{padding:0}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr)}#stage{min-height:100vh;position:sticky;top:0;align-self:start}#log{padding:24px}}
+.nodlg{position:fixed;left:0;right:0;top:4vh;margin:auto;z-index:9;box-shadow:0 0 0 100vmax rgb(0 0 0/.6)}
+dialog:not([open]){display:none}
+</style></head><body>
+<main><section id="stage" aria-label="Current step"></section><section id="log" aria-label="Log"></section></main>
+<dialog id="ed" aria-labelledby="edh"></dialog>
+<script>
+var _a, _b;
+{
+  let drawStage2 = function() {
+    const s = cur();
+    stage.className = "";
+    let h = "";
+    if (!s) {
+      const d = S.draft, n = d.n || nextSession();
+      h = top("Treadmill run logger") + `<h2>Which session?</h2>
+  <div class="chips">${[1, 2, 3, 4, 5].map((i) => `<button data-a="pick" data-v="${i}" class="${i === n ? "on" : ""}" aria-pressed="${i === n}">${i}</button>`).join("")}</div>
+  <div class="row" style="gap:2px 20px;font:600 22px/1.2 'Barlow Condensed',sans-serif">${PLAN[n].map(([k, v, g]) => `<span style="flex:0 0 auto">${k}: ${v.toFixed(1)} mph, ${g}%</span>`).join("")}</div>
+  <div class="two"><label>Sleep (hours)<input id="d-sleep" data-d="sleep" inputmode="decimal" value="${esc(d.sleep)}"></label><label>Room temp<input id="d-temp" data-d="temp" value="${esc(d.temp)}"></label></div>
+  <label>How you feel<input id="d-feel" data-d="feel" value="${esc(d.feel)}"></label>
+  <div class="row"><button data-a="len">Run length: ${(d.len || 300) / 60} min</button><button data-a="sound" id="snd">Sound ${S.sound ? "on" : "off"}</button></div>
+  <p class="sub">Start one Indoor Run on your watch now and leave it recording until you finish.</p>
+  <button class="go push" data-a="warm">Start warm-up</button>
+  <button data-a="nowarm">Already warmed up: go to rest</button>
+  <p id="wake" class="dim" style="color:inherit" ${wakeOK === false ? "" : "hidden"}>This phone won’t let the page keep the screen on. Set Auto-Lock to Never for the session to hear the beeps. Your times stay right even if it locks.</p>`;
+    } else if (s.phase === "warm") {
+      h = top(`Session ${s.n}: warm-up`) + `<div class="count" id="big"></div><div class="track"><i id="fill"></i></div><p class="sub">Easy walk, 0% incline. Then stand still and rest.</p><button class="go push" data-a="warmed">Warm-up done</button>` + under(s);
+    } else if (s.phase === "rest") {
+      const r = nextRun(s);
+      h = top(`Session ${s.n}: rest before run ${esc(r.label)}`) + rate(s) + `<div>${setting(r)}<p class="sub" style="margin-top:8px">${name(r)}, ${kmh(r)}</p></div>
+  <div class="hr"><div><div class="count mid" id="big"></div><p class="sub" id="ready"></p></div><label>Heart rate<input id="hr" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(r.hr)}"></label></div>
+  <button class="go push" data-a="start">Belt at speed: start</button>` + under(s, `<button data-a="edit" data-id="${esc(r.id)}">Change setting</button><button data-a="skip">Skip run</button>`);
+    } else if (s.phase === "run") {
+      const r = s.runs.find((x) => x.id === s.runId);
+      h = top(name(r) + `, started <span id="st">${tm(r.start)}</span>`) + `<div class="count" id="big"></div><div class="track"><b style="width:${6e3 / s.len}%"></b><i id="fill"></i></div><p class="sub" id="cue"></p>${setting(r)}
+  <p class="sub">Stop if you pass ${LIMIT} bpm, or feel dizzy, unwell or have chest pain.</p><button class="go push" data-a="stop">Stop run</button>` + under(s);
+    } else if (s.phase === "cool") {
+      h = top(`Session ${s.n}: cool-down`) + rate(s) + `<div class="count" id="big"></div><div class="track"><i id="fill"></i></div><p class="sub">All runs logged. Walk for 5 minutes, then end the workout on your watch.</p><button class="go push" data-a="finish">End session</button>` + under(s);
+    } else {
+      const d = s.runs.filter((r) => r.end).length;
+      h = top(`Session ${s.n}, ${day(s)}`) + rate(s) + `<div class="set"><span>${d}<small>of ${s.runs.length} runs logged</small></span></div>
+  <p class="sub">Today: export your heart rate data from Apple Health and keep the original file unedited. Tap any run in the log to fix a time or add a missing value.</p>
+  <label>What surprised you or went wrong? Two or three sentences for your IA reflection.<textarea id="reflect" rows="4">${esc(s.reflect)}</textarea></label>
+  <button class="go push" data-a="close">New session</button>` + under(s);
+    }
+    stage.innerHTML = h;
+    tick2();
+  }, drawLog2 = function() {
+    const s = cur(), others = all().filter((x) => x !== s).reverse();
+    log.innerHTML = (s ? `<h2>Session ${s.n} log</h2><div class="runs">${s.runs.map((r) => {
+      const now = s.phase === "run" && s.runId === r.id;
+      const t = r.skip ? "Skipped" : r.start ? tm(r.start) + (r.end ? " to " + tm(r.end) + ", " + ms((r.end - r.start) / 1e3) : "") : "Not started";
+      const bits = [r.hr && "HR before " + esc(r.hr), r.effort && "effort " + r.effort, r.mean && "mean HR " + esc(r.mean), ...(r.tags || []).map(esc), r.notes && esc(r.notes)].filter(Boolean).join(", ");
+      return `<button data-a="edit" data-id="${esc(r.id)}"><strong>${esc(r.label)}</strong><span><strong>${r.speed.toFixed(1)} mph, ${r.incline}%</strong> <em>${esc(r.kind)}</em></span><em class="${now ? "now" : ""}">${now ? "Running" : "Edit"}</em><span class="t num">${t}${short(s, r) ? `<br><b class="danger">Stopped at ${ms((r.end - r.start) / 1e3)}: don’t average this run</b>` : ""}${bits ? "<br>" + bits : ""}</span></button>`;
+    }).join("")}</div>
+  <div class="row"><button data-a="add">Add or repeat a run</button>${s.phase !== "done" ? '<button data-a="finish">End session here</button>' : ""}</div>` : "") + (all().length ? `<h2>Export</h2><p class="dim">One row per run, all sessions. Times use the Apple Health format, so they line up with your heart rate file.</p><div class="row"><button data-a="csv" id="csvb" ${dl ? "" : "hidden"}>Save CSV</button><button data-a="copy">Copy CSV</button></div><p class="say" id="say" role="status"></p><textarea id="raw" rows="6" readonly hidden aria-label="CSV text"></textarea>` : `<h2>No sessions yet</h2><p>One tap when the belt reaches speed and one when you stop. The logger stores both times to the second.</p>`) + (others.length ? `<h2>Other sessions</h2><div class="runs">${others.map((x) => `<button data-a="open" data-id="${esc(x.id)}"><strong>${x.n}</strong><span>${esc(day(x))}</span><em>${x.runs.filter((r) => r.end).length} of ${x.runs.length} runs${x.phase === "done" ? "" : ", unfinished"}</em></button>`).join("")}</div>` : "") + (!s ? `<details><summary>Copy in a session from paper</summary><p class="dim">Pick the session number above, then the date. You can type each start and end time.</p><div class="row" style="margin-top:8px"><input id="pdate" type="date" aria-label="Session date" style="flex:1 1 160px"><button data-a="paper">Create log</button></div></details>` : `<button class="danger" data-a="del">${armed === "del" ? "Tap again to delete this session" : "Delete this session"}</button>`) + `<p class="dim" id="saved">${esc(saved)}</p>`;
+  }, tick2 = function() {
+    var _a2;
+    const now = Date.now(), c = $("clock");
+    if (c) c.textContent = tm(now);
+    const s = cur(), big = $("big");
+    if (!s || !big) {
+      prev = now;
+      return;
+    }
+    const cross = (at) => prev < at && now >= at && now - at < 2500;
+    const put = (id, t) => {
+      const e = $(id);
+      if (e && e.textContent !== t) e.textContent = t;
+    }, fill = (f) => {
+      const e = $("fill");
+      if (e) e.style.width = Math.min(100, f * 100) + "%";
+    };
+    if (s.phase === "run") {
+      const r = s.runs.find((x) => x.id === s.runId), e = (now - r.start) / 1e3, left = s.len - e;
+      if (cross(r.start + (s.len - 60) * 1e3)) beep(2);
+      if (cross(r.start + s.len * 1e3)) beep(3);
+      put("big", left > 0 ? ms(Math.ceil(left)) : "+" + ms(-left));
+      fill(e / s.len);
+      const k = left <= 0 ? "over" : left <= 60 ? "last" : "run";
+      if (stage.className !== k) stage.className = k;
+      put("cue", left <= 0 ? "Time’s up. Stop the belt and tap." : left <= 60 ? "Measured minute. Hold steady." : "Measured minute starts at " + ms(s.len - 60) + ". Jog, hands off the rails.");
+    } else if (s.phase === "rest") {
+      const e = (now - s.at) / 1e3, hr = +(((_a2 = $("hr")) == null ? void 0 : _a2.value) || 0);
+      if (cross(s.at + 6e5)) beep(2);
+      put("big", ms(e));
+      put("ready", e >= 600 ? "10 minutes up. Go." : hr > 30 && hr <= 100 ? "Ready to go." : "Rest to 100 bpm or 10:00");
+    } else {
+      const e = (now - s.at) / 1e3, l = 300 - e;
+      if (cross(s.at + 3e5)) beep(2);
+      put("big", l > 0 ? ms(Math.ceil(l)) : "+" + ms(-l));
+      fill(e / 300);
+    }
+    prev = now;
+  }, drawEd2 = function() {
+    const s = cur(), r = s == null ? void 0 : s.runs.find((x) => x.id === openRun);
+    if (!r) return ed.close();
+    const running = s.phase === "run" && s.runId === r.id;
+    ed.innerHTML = `<form><div class="top"><h2 id="edh">${name(r)}</h2><button type="button" data-a="shut">Done</button></div>
+ <div class="two"><label>Speed (mph)<input id="e-speed" data-n="speed" inputmode="decimal" value="${r.speed}"></label><label>Incline (%)<input id="e-incline" data-n="incline" inputmode="decimal" value="${r.incline}"></label></div>
+ ${timeField("start", "Start time", r.start)}${running ? "" : timeField("end", "End time", r.end) + (r.start ? `<button type="button" data-a="full">Set end to ${s.len / 60}:00 after start</button>` : "")}
+ <p class="say danger" id="esay" role="alert"></p>
+ <div class="two"><label>HR before (bpm)<input id="e-hr" data-f="hr" inputmode="numeric" value="${esc(r.hr)}"></label><label>Mean HR, last minute<input id="e-mean" data-f="mean" inputmode="decimal" value="${esc(r.mean)}"></label></div>
+ <div><span class="sub">Effort</span>${effort(r, "eeff")}</div>
+ <div class="row">${TAGS.map((t) => `<button type="button" data-a="tag" data-v="${t}" class="${r.tags.includes(t) ? "on" : ""}" aria-pressed="${r.tags.includes(t)}">${t}</button>`).join("")}</div>
+ <label>Notes<textarea id="e-notes" data-f="notes" rows="2">${esc(r.notes)}</textarea></label>
+ ${running ? "" : `<div class="row"><button type="button" data-a="eskip">${r.skip ? "Don’t skip this run" : "Skip this run"}</button>${r.start || r.end ? '<button type="button" data-a="clear">Clear times</button>' : ""}${r.added ? '<button type="button" class="danger" data-a="rm">Remove run</button>' : ""}</div>`}</form>`;
+  }, parseTime2 = function(txt, ref, s) {
+    var _a2;
+    const m = txt.trim().match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([ap])?\.?m?\.?$/i);
+    if (!m) return "Type a time like 6:42:07 PM.";
+    let h = +m[1];
+    const mi = +m[2], se = +(m[3] || 0), ap = (_a2 = m[4]) == null ? void 0 : _a2.toLowerCase();
+    if (h > 23 || mi > 59 || se > 59 || ap && (h < 1 || h > 12)) return "That isn’t a valid time.";
+    const base = ref ? new Date(ref) : /* @__PURE__ */ new Date(s.date + "T12:00"), at = (x) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), x, mi, se).getTime();
+    if (ap) return at(h % 12 + (ap === "p" ? 12 : 0));
+    if (h > 12 || h === 0) return at(h);
+    if (!ref) return "Add AM or PM.";
+    const a = at(h % 12), b = at(h % 12 + 12);
+    return Math.abs(a - ref) < Math.abs(b - ref) ? a : b;
+  }, setTime2 = function(s, r, k, v) {
+    if (k === "end" && r.start && v < r.start && v + 864e5 - r.start < 36e5) v += 864e5;
+    if (k === "end" && !r.start) return oops("Add the start time first."), false;
+    if (k === "end" && v <= r.start || k === "start" && r.end && v >= r.end) return oops("The end has to be after the start."), false;
+    if (v > Date.now() + 1e3 && (k === "start" || s.phase !== "done")) return oops("That time is in the future."), false;
+    const old = r[k];
+    r[k] = v;
+    r.skip = false;
+    if (k === "end" && s.phase === "rest" && (s.at === old || v > s.at && v <= Date.now())) s.at = v;
+    if (k === "end" && s.phase === "cool" && s.at === old) s.at = v;
+    oops("");
+    tidy(s);
+    save(s);
+    return true;
+  };
+  var drawStage = drawStage2, drawLog = drawLog2, tick = tick2, drawEd = drawEd2, parseTime = parseTime2, setTime = setTime2;
+  const KEY = "treadmill-logger-v1", LIMIT = 195;
+  const PLAN = {
+    1: [[1, 4.5, 0, "repeat"], [2, 4, 2, ""], [3, 5, 0, ""], [4, 5.5, 4, "hardest"]],
+    2: [[5, 4.5, 0, "repeat"], [6, 4, 0, ""], [7, 5.5, 0, ""], [8, 4.5, 2, ""]],
+    3: [[9, 4.5, 0, "repeat"], [10, 4.5, 4, ""], [11, 4.8, 1, "test"], [12, 5, 2, ""]],
+    4: [[13, 4.5, 0, "repeat"], [14, 5.5, 2, ""], [15, 5.2, 3, "test"], [16, 4.3, 3, "test"]],
+    5: [[17, 4.5, 0, "repeat"], [18, 5, 4, ""], [19, 4, 4, ""], [20, 4.5, 0, "repeat"]]
+  };
+  const $ = (id) => document.getElementById(id), stage = $("stage"), log = $("log"), ed = $("ed");
+  const esc = (v) => String(v != null ? v : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  const tm = (ms2) => {
+    if (!ms2) return "";
+    const d = new Date(ms2), h = d.getHours();
+    return (h % 12 || 12) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + (h < 12 ? " AM" : " PM");
+  };
+  const ms = (s) => {
+    s = Math.max(0, s);
+    return Math.floor(s / 60) + ":" + p2(Math.floor(s % 60));
+  };
+  const stamp = (t) => {
+    if (!t) return "";
+    const d = new Date(t), o = -d.getTimezoneOffset(), a = Math.abs(o);
+    return ymd(d) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + " " + (o < 0 ? "-" : "+") + p2(Math.floor(a / 60)) + p2(a % 60);
+  };
+  const day = (s) => (/* @__PURE__ */ new Date(s.date + "T12:00")).toLocaleDateString(void 0, { weekday: "short", month: "short", day: "numeric" });
+  if (!ed.showModal) {
+    ed.className = "nodlg";
+    ed.showModal = () => {
+      ed.setAttribute("open", "");
+    };
+    ed.close = () => {
+      ed.removeAttribute("open");
+      ed.dispatchEvent(new Event("close"));
+    };
+  }
+  let S = { cur: null, sound: true, draft: {}, sessions: {} };
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY));
+    if (r == null ? void 0 : r.sessions) S = r;
+  } catch {
+  }
+  let db = null, saved = "Saved on this phone only. Copy the CSV after every session.", wake = null, wakeOK = null, hold = 0, openRun = null, armed = "";
+  const cur = () => {
+    const s = S.sessions[S.cur];
+    return s && !s.deleted ? s : null;
+  };
+  const local = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(S));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const all = () => Object.values(S.sessions).filter((s) => !s.deleted).sort((a, b) => a.created - b.created);
+  const setSaved = (t) => {
+    saved = t;
+    const e = $("saved");
+    if (e) e.textContent = t;
+  };
+  const dirty = /* @__PURE__ */ new Set(), busy = /* @__PURE__ */ new Set();
+  let timer;
+  const flush = () => {
+    for (const id of [...dirty]) {
+      if (!db || busy.has(id)) continue;
+      dirty.delete(id);
+      busy.add(id);
+      db.doc("sessions/" + id).set(JSON.parse(JSON.stringify(S.sessions[id]))).then(() => setSaved("Saved to your account"), () => {
+        dirty.add(id);
+        setSaved("On this device, not synced yet");
+      }).finally(() => {
+        busy.delete(id);
+        if (dirty.size) {
+          clearTimeout(timer);
+          timer = setTimeout(flush, 5e3);
+        }
+      });
+    }
+  };
+  const save = (s) => {
+    if (s) {
+      s.updated = Date.now();
+      dirty.add(s.id);
+    }
+    const ok = local();
+    if (!ok && !db) setSaved("Not saving on this device: copy your log before closing");
+    clearTimeout(timer);
+    timer = setTimeout(flush, 600);
+  };
+  const isOpen = (r) => !r.end && !r.skip;
+  const nextRun = (s) => s.runs.find(isOpen);
+  const tidy = (s) => {
+    if (s.phase === "rest" && !nextRun(s)) s.phase = "cool";
+    else if (s.phase === "cool" && nextRun(s)) s.phase = "rest";
+  };
+  const lastDone = (s) => s.runs.filter((r) => r.end).sort((a, b) => b.end - a.end)[0];
+  const short = (s, r) => r.start && r.end && (r.end - r.start) / 1e3 < s.len - 2;
+  const mark = (s) => {
+    s.undo = (s.undo || []).slice(-14);
+    s.undo.push({ phase: s.phase, at: s.at, runId: s.runId || null, warmStart: s.warmStart || null, coolEnd: s.coolEnd || null, runs: s.runs.map((r) => [r.id, r.start || null, r.end || null, !!r.skip]) });
+  };
+  const make = (phase, date) => {
+    const n = S.draft.n || nextSession(), now = Date.now(), id = "s" + n + "-" + now.toString(36);
+    const s = {
+      id,
+      n,
+      created: now,
+      date: date || ymd(/* @__PURE__ */ new Date()),
+      len: S.draft.len || 300,
+      phase,
+      at: now,
+      sleep: S.draft.sleep || "",
+      feel: S.draft.feel || "",
+      temp: S.draft.temp || "",
+      reflect: "",
+      runs: PLAN[n].map(([k, v, g, kind]) => ({ id: "r" + k, label: String(k), kind, speed: v, incline: g, plan: [v, g], start: null, end: null, hr: "", effort: 0, mean: "", tags: [], notes: "" }))
+    };
+    S.sessions[id] = s;
+    S.cur = id;
+    S.draft = {};
+    return s;
+  };
+  const nextSession = () => {
+    const done = new Set(all().map((s) => s.n));
+    return [1, 2, 3, 4, 5].find((n) => !done.has(n)) || 1;
+  };
+  let ac;
+  const audio = () => {
+    try {
+      ac = ac || new (self.AudioContext || self.webkitAudioContext)();
+      if (ac.state !== "running") ac.resume().catch(() => {
+      });
+    } catch {
+    }
+  };
+  const beep = (n) => {
+    if (!S.sound || !ac) return;
+    for (let i = 0; i < n; i++) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.32;
+      o.frequency.value = n > 2 ? 1175 : 880;
+      g.gain.setValueAtTime(1e-4, t);
+      g.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + 0.24);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + 0.26);
+    }
+  };
+  const awake = async () => {
+    if (wake || document.visibilityState !== "visible") return;
+    try {
+      wake = await navigator.wakeLock.request("screen");
+      wakeOK = true;
+      wake.addEventListener("release", () => {
+        wake = null;
+      });
+    } catch {
+      wakeOK = false;
+    }
+    const e = $("wake");
+    if (e) e.hidden = wakeOK !== false;
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      awake();
+      tick2();
+    } else local();
+  });
+  const setting = (r) => `<div class="set"><span>${r.speed.toFixed(1)}<small>mph</small></span><span>${r.incline}<small>% incline</small></span></div>`;
+  const kmh = (r) => (r.speed * 1.609344).toFixed(1) + " km/h";
+  const name = (r) => "Run " + esc(r.label) + (r.kind ? " (" + esc(r.kind) + ")" : "");
+  const top = (t) => `<div class="top"><h1>${t}</h1><time id="clock"></time></div>`;
+  const under = (s, extra = "") => {
+    var _a2;
+    return `<div class="row">${((_a2 = s.undo) == null ? void 0 : _a2.length) ? '<button data-a="undo">Undo last tap</button>' : ""}${extra}<button data-a="sound" id="snd">Sound ${S.sound ? "on" : "off"}</button></div>`;
+  };
+  const effort = (r, attr) => `<div class="chips" role="group" aria-label="Effort from 1 to 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" data-a="${attr}" data-v="${n}" class="${r.effort === n ? "on" : ""}" aria-pressed="${r.effort === n}">${n}</button>`).join("")}</div>`;
+  const rate = (s) => {
+    const r = lastDone(s);
+    if (!r) return "";
+    return r.effort ? `<div class="top"><span>Run ${esc(r.label)} effort: <b>${r.effort}/10</b></span><button data-a="edit" data-id="${esc(r.id)}">Notes and times</button></div>` : `<div><p class="sub">How hard was run ${esc(r.label)}? 1 is easy, 10 is all-out.</p>${effort(r, "rate")}</div>`;
+  };
+  const draw = () => {
+    drawStage2();
+    drawLog2();
+  };
+  let prev = 0;
+  const TAGS = ["Near max", "Held handrails", "Walked", "Felt unwell"];
+  const timeField = (k, l, v) => `<div><label>${l}<input id="e-${k}" data-t="${k}" autocomplete="off" placeholder="6:42:07 PM" value="${tm(v)}"></label><div class="nudge">${[-10, -1, 1, 10].map((n) => `<button type="button" data-a="nudge" data-k="${k}" data-v="${n}" aria-label="${l} ${n} seconds">${n > 0 ? "+" : "−"}${Math.abs(n)} s</button>`).join("")}</div></div>`;
+  const oops = (t) => {
+    const e = $("esay");
+    if (e) e.textContent = t;
+  };
+  const header = ["session", "run", "type", "speed_mph", "incline_pct", "start_time", "end_time", "duration_s", "measure_from", "measure_to", "hr_before", "mean_hr_last_min", "effort_1_to_10", "stopped_early", "skipped", "notes", "sleep_h", "feeling", "room_temp", "reflection"];
+  const csv = () => [header, ...all().flatMap((s) => s.runs.map((r) => {
+    const e = short(s, r);
+    return [s.n, r.label, r.kind || "fit", r.speed, r.incline, stamp(r.start), stamp(r.end), r.start && r.end ? Math.round((r.end - r.start) / 1e3) : "", r.end && !e ? stamp(r.start + (s.len - 60) * 1e3) : "", r.end && !e ? stamp(r.start + s.len * 1e3) : "", r.hr, r.mean, r.effort || "", r.end ? e ? "yes" : "no" : "", r.skip ? "yes" : "no", [...r.tags, r.notes].filter(Boolean).join("; "), s.sleep, s.feel, s.temp, s.reflect];
+  }))].map((a) => a.map((v) => {
+    v = String(v != null ? v : "");
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }).join(",")).join("\r\n");
+  let dl = { async save({ filename, data }) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "text/csv" }));
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+  } };
+  const say = (t) => {
+    const e = $("say");
+    if (e) e.textContent = t;
+  };
+  const act = {
+    pick(b) {
+      S.draft.n = +b.dataset.v;
+      save();
+      drawStage2();
+    },
+    len() {
+      S.draft.len = S.draft.len === 360 ? 300 : 360;
+      save();
+      drawStage2();
+    },
+    sound() {
+      S.sound = !S.sound;
+      audio();
+      if (S.sound) beep(1);
+      save();
+      $("snd").textContent = "Sound " + (S.sound ? "on" : "off");
+    },
+    warm() {
+      const s = make("warm");
+      s.warmStart = s.at;
+      save(s);
+      draw();
+    },
+    nowarm() {
+      save(make("rest"));
+      draw();
+    },
+    paper() {
+      const v = $("pdate").value;
+      save(make("done", v));
+      draw();
+    },
+    warmed() {
+      const s = cur();
+      mark(s);
+      s.phase = "rest";
+      s.at = Date.now();
+      save(s);
+      draw();
+    },
+    start() {
+      const s = cur(), r = nextRun(s), t = Date.now();
+      mark(s);
+      r.start = t;
+      r.end = null;
+      s.phase = "run";
+      s.runId = r.id;
+      s.at = t;
+      prev = t;
+      save(s);
+      draw();
+    },
+    stop() {
+      const s = cur(), r = s.runs.find((x) => x.id === s.runId), t = Date.now();
+      mark(s);
+      r.end = t;
+      s.phase = "rest";
+      s.runId = null;
+      s.at = t;
+      tidy(s);
+      save(s);
+      draw();
+    },
+    skip() {
+      const s = cur();
+      mark(s);
+      nextRun(s).skip = true;
+      tidy(s);
+      save(s);
+      draw();
+    },
+    finish() {
+      const s = cur();
+      if (s.phase === "run") return act.stop(), act.finish();
+      mark(s);
+      s.phase = "done";
+      s.coolEnd = Date.now();
+      save(s);
+      draw();
+      scrollTo(0, 0);
+    },
+    undo() {
+      var _a2;
+      const s = cur(), u = (_a2 = s.undo) == null ? void 0 : _a2.pop();
+      if (!u) return;
+      for (const k of ["phase", "at", "runId", "warmStart", "coolEnd"]) s[k] = u[k];
+      for (const [id, a, b, c] of u.runs) {
+        const r = s.runs.find((x) => x.id === id);
+        if (r) {
+          r.start = a;
+          r.end = b;
+          r.skip = c;
+        }
+      }
+      tidy(s);
+      save(s);
+      draw();
+    },
+    close() {
+      S.cur = null;
+      save();
+      draw();
+      scrollTo(0, 0);
+    },
+    open(b) {
+      S.cur = b.dataset.id;
+      save();
+      draw();
+      scrollTo(0, 0);
+    },
+    del() {
+      const s = cur();
+      if (armed !== "del") {
+        armed = "del";
+        drawLog2();
+        setTimeout(() => {
+          armed = "";
+          const b = log.querySelector("[data-a=del]");
+          if (b) b.textContent = "Delete this session";
+        }, 4e3);
+        return;
+      }
+      armed = "";
+      s.deleted = true;
+      S.cur = null;
+      save(s);
+      draw();
+      scrollTo(0, 0);
+    },
+    rate(b) {
+      var _a2;
+      const s = cur();
+      lastDone(s).effort = +b.dataset.v;
+      save(s);
+      const hr = (_a2 = $("hr")) == null ? void 0 : _a2.value;
+      draw();
+      if (hr != null && $("hr")) $("hr").value = hr;
+    },
+    edit(b) {
+      openRun = b.dataset.id;
+      drawEd2();
+      ed.showModal();
+    },
+    add() {
+      const s = cur(), l = lastDone(s) || s.runs[0], n = s.runs.filter((r2) => r2.added).length + 1;
+      const r = { id: "x" + Date.now().toString(36), label: "+" + n, kind: "added", added: true, speed: l.speed, incline: l.incline, start: null, end: null, hr: "", effort: 0, mean: "", tags: [], notes: "" };
+      s.runs.push(r);
+      tidy(s);
+      save(s);
+      draw();
+      openRun = r.id;
+      drawEd2();
+      ed.showModal();
+    },
+    shut() {
+      ed.close();
+    },
+    nudge(b) {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun), k = b.dataset.k;
+      if (!r[k]) return oops("Type a time first.");
+      if (setTime2(s, r, k, r[k] + b.dataset.v * 1e3)) $("e-" + k).value = tm(r[k]);
+    },
+    full() {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun);
+      if (setTime2(s, r, "end", r.start + s.len * 1e3)) $("e-end").value = tm(r.end);
+    },
+    eeff(b) {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun), v = +b.dataset.v;
+      r.effort = r.effort === v ? 0 : v;
+      save(s);
+      keep();
+    },
+    tag(b) {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun), v = b.dataset.v;
+      r.tags = r.tags.includes(v) ? r.tags.filter((x) => x !== v) : [...r.tags, v];
+      save(s);
+      keep();
+    },
+    eskip() {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun);
+      r.skip = !r.skip;
+      if (r.skip) r.start = r.end = null;
+      tidy(s);
+      save(s);
+      keep();
+    },
+    clear() {
+      const s = cur(), r = s.runs.find((x) => x.id === openRun);
+      r.start = r.end = null;
+      tidy(s);
+      save(s);
+      keep();
+    },
+    rm() {
+      const s = cur();
+      s.runs = s.runs.filter((x) => x.id !== openRun);
+      tidy(s);
+      save(s);
+      ed.close();
+    },
+    async csv() {
+      try {
+        await dl.save({ filename: "treadmill-runs-" + ymd(/* @__PURE__ */ new Date()) + ".csv", data: csv() });
+        say("CSV ready. Check Downloads in the Files app.");
+      } catch {
+        say("Not saved. Use Copy CSV instead.");
+      }
+    },
+    async copy() {
+      try {
+        await navigator.clipboard.writeText(csv());
+        say("Copied. Paste it into a note, sheet or chat.");
+      } catch {
+        const t = $("raw");
+        t.hidden = false;
+        t.value = csv();
+        t.focus();
+        t.select();
+        say("Copy was blocked. Select this text and copy it.");
+      }
+    }
+  };
+  const keep = () => {
+    const y = ed.scrollTop;
+    drawEd2();
+    ed.scrollTop = y;
+  };
+  const STEP = /* @__PURE__ */ new Set(["warm", "nowarm", "warmed", "start", "stop", "finish", "skip", "close", "undo", "paper"]);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]");
+    if (!b) return;
+    const a = b.dataset.a;
+    if (STEP.has(a)) {
+      if (Date.now() < hold) return;
+      hold = Date.now() + 1200;
+    }
+    audio();
+    awake();
+    act[a](b);
+    if (STEP.has(a)) scrollTo(0, 0);
+  });
+  ed.addEventListener("submit", (e) => e.preventDefault());
+  ed.addEventListener("close", () => {
+    openRun = null;
+    draw();
+  });
+  document.addEventListener("input", (e) => {
+    const t = e.target, s = cur(), d = t.dataset;
+    if (d.d) {
+      S.draft[d.d] = t.value;
+      save();
+      return;
+    }
+    if (!s) return;
+    if (t.id === "hr") {
+      nextRun(s).hr = t.value.replace(/\D/g, "");
+      save(s);
+      tick2();
+      drawLog2();
+      return;
+    }
+    if (t.id === "reflect") {
+      s.reflect = t.value;
+      save(s);
+      return;
+    }
+    const r = s.runs.find((x) => x.id === openRun);
+    if (!r) return;
+    if (d.f) {
+      r[d.f] = t.value;
+      save(s);
+    }
+    if (d.n) {
+      const v = parseFloat(t.value.replace(",", "."));
+      if (v >= 0 && v <= 30 && (d.n !== "speed" || v > 0)) {
+        r[d.n] = v;
+        oops("");
+        save(s);
+      } else oops("Enter a number.");
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const k = e.target.dataset.t;
+    if (!k) return;
+    const s = cur(), r = s.runs.find((x) => x.id === openRun), v = parseTime2(e.target.value, r[k] || (k === "end" ? r.start : 0), s);
+    if (typeof v === "string") return oops(v);
+    if (setTime2(s, r, k, v)) {
+      if (k === "start") keep();
+      else e.target.value = tm(r[k]);
+    }
+  });
+  draw();
+  setInterval(tick2, 200);
+  awake();
+  (_b = (_a = navigator.storage) == null ? void 0 : _a.persist) == null ? void 0 : _b.call(_a).catch(() => {
+  });
+}
+</script></body></html>
